@@ -1,0 +1,58 @@
+<main class="following-page">
+    <section class="following-card" aria-labelledby="following-heading">
+        <header class="following-header">
+            <div>
+                <p class="following-eyebrow">Your community</p>
+                <h1 id="following-heading">Accounts you follow</h1>
+            </div>
+            <% if (followingUsernames.length > 0) { %>
+                <span class="following-count" aria-label="<%= followingUsernames.length %> accounts followed">
+                    <%= followingUsernames.length %>
+                </span>
+            <% } %>
+        </header>
+
+        <% if (followingUsernames.length > 0) { %>
+            <ul id="following-list" class="following-list">
+                <% followingUsernames.forEach((username, index) => { %>
+                    <li class="following-item" <%= index >= 10 ? "hidden" : "" %>>
+                        <a class="following-account" href="/profile/<%= encodeURIComponent(username) %>">
+                            <span class="following-avatar" aria-hidden="true"><%= String(username).charAt(0).toUpperCase() %></span>
+                            <span class="following-account-details">
+                                <span class="following-name">@<%= username %></span>
+                                <span class="following-label">View profile</span>
+                            </span>
+                            <span class="following-arrow" aria-hidden="true">&rarr;</span>
+                        </a>
+                    </li>
+                <% }); %>
+            </ul>
+            <% if (followingUsernames.length > 10) { %>
+                <button id="more-following" class="following-more" type="button" aria-controls="following-list">Show more</button>
+                <script>
+                    document.getElementById("more-following").addEventListener("click", (event) => {
+                        const list = document.getElementById("following-list");
+                        const hiddenUsers = Array.from(list.querySelectorAll("li[hidden]"));
+
+                        hiddenUsers.slice(0, 10).forEach((user) => {
+                            user.hidden = false;
+                        });
+
+                        if (list.querySelector("li[hidden]") === null) {
+                            event.currentTarget.hidden = true;
+                        } else {
+                            event.currentTarget.textContent = "Show more";
+                        }
+                    });
+                </script>
+            <% } %>
+        <% } else { %>
+            <div class="following-empty">
+                <span class="following-empty-icon" aria-hidden="true">+</span>
+                <h2>No accounts yet</h2>
+                <p>You are not following any accounts yet.</p>
+                <a class="following-browse" href="/">Browse posts</a>
+            </div>
+        <% } %>
+    </section>
+</main>

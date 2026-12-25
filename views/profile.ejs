@@ -1,0 +1,312 @@
+<script src="https://unpkg.com/megajs@1/dist/main.browser-umd.js"></script>
+
+<div class="profile-overview">
+    <div class="profile-summary">
+        <div class="profile-identity">
+            <b class="profile-identity-item"><%= user.displayName %></b>
+            <p class="profile-identity-item">@<%= user.name %></p>
+            <p class="profile-following-link"><a href="/profile/following">Accounts you follow</a></p>
+        </div>
+        <%- include("partials/profilePicture.ejs", {profileName: user.name}) %>
+    </div>
+
+    <div class="profile-stats">
+        <div class="profile-stat-card"><span>Followers</span><strong><%= followerCount %></strong></div>
+        <div class="profile-stat-card"><span>Average score</span><strong><%= Math.round(user.averageScore) %></strong></div>
+        <div class="profile-stat-card"><span>Highest score</span><strong><%= user.highestScore %></strong></div>
+    </div>
+
+    <div class="profile-description">
+        <% if (!user.description) { %>
+            <a href="/profile/settings/edit">Add description</a>
+        <% } else { %>
+            <%= user.description %>
+        <% } %>
+    </div>
+</div>
+
+<hr>
+
+<div class="profile-posts">
+    <% if (posts.length > 0) { %>
+        <% posts.forEach((post) => {
+            const postData = post.data();
+            const description = String(postData.description || "");
+            const descriptionIsLong = description.length > 180;
+            const liked = Array.isArray(postData.likedBy) && postData.likedBy.includes(user.name);
+            const disliked = Array.isArray(postData.dislikedBy) && postData.dislikedBy.includes(user.name);
+        %>
+            <article class="profile-post-container" data-post-id="<%= post.id %>">
+                <button
+                    class="profile-post"
+                    type="button"
+                    aria-label="View before and after images for your post"
+                >
+                    <img
+                        class="profile-post-image"
+                        data-image-url="<%= postData.afterUrl %>"
+                        alt="After image"
+                    />
+                </button>
+                <dialog
+                    class="delete-post-dialog"
+                    id="delete-post-dialog-<%= post.id %>"
+                    aria-labelledby="delete-post-title-<%= post.id %>"
+                >
+                    <div class="delete-post-content">
+                        <h2 id="delete-post-title-<%= post.id %>">Delete this post?</h2>
+                        <p>This action cannot be undone.</p>
+                        <p class="delete-post-error" role="alert" hidden></p>
+                        <div class="delete-post-actions">
+                            <button class="delete-post-cancel" type="button">Cancel</button>
+                            <button class="delete-post-confirm" type="button">Delete post</button>
+                        </div>
+                    </div>
+                </dialog>
+                <dialog class="post-detail-dialog" aria-label="Post details">
+                    <div class="post-detail-content">
+                        <div class="post-detail-header">
+                            <h2>Before and after</h2>
+                            <button class="post-detail-close" type="button" aria-label="Close">&times;</button>
+                        </div>
+                        <div class="before-after-images">
+                            <div class="comparison-image">
+                                <h3>Before</h3>
+                                <% if (postData.beforeUrl) { %>
+                                    <img
+                                        class="detail-before-image"
+                                        data-image-url="<%= postData.beforeUrl %>"
+                                        alt="Before"
+                                    />
+                                <% } else { %>
+                                    <p>Before image unavailable.</p>
+                                <% } %>
+                            </div>
+                            <div class="comparison-image">
+                                <h3>After</h3>
+                                <img
+                                    class="detail-after-image"
+                                    data-image-url="<%= postData.afterUrl %>"
+                                    alt="After"
+                                />
+                            </div>
+                        </div>
+                        <p class="post-dialog-score">Score: <%= postData.score %></p>
+                        <div class="post-description">
+                            <p class="detail-description"><%= descriptionIsLong ? `${description.slice(0, 180)}...` : description %></p>
+                            <% if (descriptionIsLong) { %>
+                                <p class="detail-description-full" hidden><%= description %></p>
+                                <button class="description-toggle" type="button" aria-expanded="false">...more</button>
+                            <% } %>
+                        </div>
+                        <div class="vote-controls">
+                            <button class="vote-button" type="button" data-post-id="<%= post.id %>" data-vote="like" aria-pressed="<%= liked %>">
+                                Like <span data-count="like"><%= Number(postData.likes) || 0 %></span>
+                            </button>
+                            <button class="vote-button" type="button" data-post-id="<%= post.id %>" data-vote="dislike" aria-pressed="<%= disliked %>">
+                                Dislike <span data-count="dislike"><%= Number(postData.dislikes) || 0 %></span>
+                            </button>
+                            <button
+                                class="profile-post-delete"
+                                type="button"
+                                aria-haspopup="dialog"
+                                aria-controls="delete-post-dialog-<%= post.id %>"
+                            >Delete post</button>
+                        </div>
+                        <p class="vote-error" role="alert" hidden></p>
+                        <p class="post-dialog-date">Posted <%= new Date(Number(postData.createdAt)).toLocaleDateString() %></p>
+                    </div>
+                </dialog>
+            </article>
+        <% }); %>
+    <% } else { %>
+        <p class="profile-posts-empty">No posts available.</p>
+    <% } %>
+</div>
+
+<script>
+    async function loadMegaImage(url) {
+        const file = window.mega.File.fromURL(url);
+        await file.loadAttributes();
+        const data = await file.downloadBuffer();
+        return URL.createObjectURL(new Blob([data], {type: "image/jpeg"}));
+    }
+
+    document.querySelectorAll(".profile-post-image").forEach((image) => {
+        loadMegaImage(image.dataset.imageUrl)
+            .then((url) => {
+                image.src = url;
+            })
+            .catch((error) => {
+                console.error("Could not load profile image.", error);
+            });
+    });
+
+    document.querySelectorAll(".profile-post-container").forEach((post) => {
+        const detailDialog = post.querySelector(".post-detail-dialog");
+        const deleteDialog = post.querySelector(".delete-post-dialog");
+        const detailBeforeImage = detailDialog.querySelector(".detail-before-image");
+        const detailAfterImage = detailDialog.querySelector(".detail-after-image");
+        const descriptionToggle = detailDialog.querySelector(".description-toggle");
+        let activeImageUrls = [];
+        let detailLoadId = 0;
+
+        post.querySelector(".profile-post").addEventListener("click", async () => {
+            const loadId = ++detailLoadId;
+            const errorMessage = detailDialog.querySelector(".vote-error");
+            const loadedUrls = [];
+            errorMessage.hidden = true;
+            detailAfterImage.removeAttribute("src");
+            if (detailBeforeImage) {
+                detailBeforeImage.removeAttribute("src");
+            }
+            if (descriptionToggle) {
+                detailDialog.querySelector(".detail-description").hidden = false;
+                detailDialog.querySelector(".detail-description-full").hidden = true;
+                descriptionToggle.setAttribute("aria-expanded", "false");
+                descriptionToggle.textContent = "...more";
+            }
+            activeImageUrls.forEach((url) => URL.revokeObjectURL(url));
+            activeImageUrls = [];
+            detailDialog.showModal();
+
+            try {
+                const afterUrl = await loadMegaImage(detailAfterImage.dataset.imageUrl);
+                loadedUrls.push(afterUrl);
+
+                let beforeUrl = null;
+                if (detailBeforeImage) {
+                    beforeUrl = await loadMegaImage(detailBeforeImage.dataset.imageUrl);
+                    loadedUrls.push(beforeUrl);
+                }
+
+                if (loadId !== detailLoadId) {
+                    loadedUrls.forEach((url) => URL.revokeObjectURL(url));
+                    return;
+                }
+
+                detailAfterImage.src = afterUrl;
+                if (detailBeforeImage) {
+                    detailBeforeImage.src = beforeUrl;
+                }
+                activeImageUrls = loadedUrls;
+            } catch (error) {
+                loadedUrls.forEach((url) => URL.revokeObjectURL(url));
+                if (loadId !== detailLoadId) {
+                    return;
+                }
+                errorMessage.textContent = "Could not load the post images. Please try again.";
+                errorMessage.hidden = false;
+                console.error("Could not load post images.", error);
+            }
+        });
+
+        post.querySelector(".post-detail-close").addEventListener("click", () => {
+            detailDialog.close();
+        });
+
+        post.querySelector(".profile-post-delete").addEventListener("click", () => {
+            deleteDialog.querySelector(".delete-post-error").hidden = true;
+            deleteDialog.showModal();
+        });
+
+        deleteDialog.querySelector(".delete-post-cancel").addEventListener("click", () => {
+            deleteDialog.close();
+        });
+
+        deleteDialog.querySelector(".delete-post-confirm").addEventListener("click", async (event) => {
+            const confirmButton = event.currentTarget;
+            const errorMessage = deleteDialog.querySelector(".delete-post-error");
+            confirmButton.disabled = true;
+            errorMessage.hidden = true;
+
+            try {
+                const response = await fetch(`/posts/${encodeURIComponent(post.dataset.postId)}`, {
+                    method: "DELETE",
+                    headers: {Accept: "application/json"}
+                });
+                const result = await response.json().catch(() => ({}));
+
+                if (!response.ok) {
+                    throw new Error(result.error || "Could not delete the post. Please try again.");
+                }
+
+                deleteDialog.close();
+                post.remove();
+                if (!document.querySelector(".profile-post-container")) {
+                    const emptyMessage = document.createElement("p");
+                    emptyMessage.className = "profile-posts-empty";
+                    emptyMessage.textContent = "No posts available.";
+                    document.querySelector(".profile-posts").append(emptyMessage);
+                }
+            } catch (error) {
+                errorMessage.textContent = error.message || "Could not delete the post. Please try again.";
+                errorMessage.hidden = false;
+            } finally {
+                confirmButton.disabled = false;
+            }
+        });
+
+        detailDialog.addEventListener("click", (event) => {
+            if (event.target === detailDialog) {
+                detailDialog.close();
+            }
+        });
+
+        detailDialog.addEventListener("close", () => {
+            detailLoadId += 1;
+            activeImageUrls.forEach((url) => URL.revokeObjectURL(url));
+            activeImageUrls = [];
+            if (detailBeforeImage) {
+                detailBeforeImage.removeAttribute("src");
+            }
+            detailAfterImage.removeAttribute("src");
+        });
+
+        if (descriptionToggle) {
+            descriptionToggle.addEventListener("click", () => {
+                const expanded = descriptionToggle.getAttribute("aria-expanded") === "true";
+                detailDialog.querySelector(".detail-description").hidden = !expanded;
+                detailDialog.querySelector(".detail-description-full").hidden = expanded;
+                descriptionToggle.setAttribute("aria-expanded", String(!expanded));
+                descriptionToggle.textContent = expanded ? "...more" : "...less";
+            });
+        }
+
+        post.querySelectorAll(".vote-button").forEach((button) => {
+            button.addEventListener("click", async () => {
+                const voteButtons = post.querySelectorAll(".vote-button");
+                const errorMessage = detailDialog.querySelector(".vote-error");
+                voteButtons.forEach((voteButton) => {
+                    voteButton.disabled = true;
+                });
+                errorMessage.hidden = true;
+
+                try {
+                    const response = await fetch(`/posts/${encodeURIComponent(button.dataset.postId)}/vote`, {
+                        method: "POST",
+                        headers: {"Content-Type": "application/json"},
+                        body: JSON.stringify({vote: button.dataset.vote})
+                    });
+                    const result = await response.json().catch(() => ({}));
+
+                    if (!response.ok) {
+                        throw new Error(result.error || "Could not record your vote. Please try again.");
+                    }
+
+                    detailDialog.querySelector('[data-count="like"]').textContent = result.likes;
+                    detailDialog.querySelector('[data-count="dislike"]').textContent = result.dislikes;
+                    detailDialog.querySelector('[data-vote="like"]').setAttribute("aria-pressed", String(result.liked));
+                    detailDialog.querySelector('[data-vote="dislike"]').setAttribute("aria-pressed", String(result.disliked));
+                } catch (error) {
+                    errorMessage.textContent = error.message || "Could not record your vote. Please try again.";
+                    errorMessage.hidden = false;
+                } finally {
+                    voteButtons.forEach((voteButton) => {
+                        voteButton.disabled = false;
+                    });
+                }
+            });
+        });
+    });
+</script>

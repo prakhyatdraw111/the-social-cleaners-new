@@ -1,0 +1,11 @@
+<%
+    const profilePictureIndex = Array.from(String(profileName || "").toLowerCase()).reduce((sum, character) => {
+        const letterValue = character.charCodeAt(0) - 96;
+        return sum + (letterValue >= 1 && letterValue <= 26 ? letterValue : 0);
+    }, 0) % 10;
+%>
+<img
+    class="profile-picture"
+    src="/imgs/img<%= profilePictureIndex %>.png"
+    alt="Profile picture for <%= profileName %>"
+>

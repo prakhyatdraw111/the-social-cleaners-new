@@ -1,0 +1,54 @@
+<main class="following-page search-page">
+    <section class="following-card" aria-labelledby="search-heading">
+        <header class="following-header">
+            <div>
+                <p class="following-eyebrow">Discover people</p>
+                <h1 id="search-heading">Search users</h1>
+            </div>
+        </header>
+
+        <form class="search-form" action="/search" method="get" role="search">
+            <label class="visually-hidden" for="user-search">Search by display name or username</label>
+            <input
+                class="search-input"
+                id="user-search"
+                name="q"
+                type="search"
+                value="<%= searchTerm %>"
+                placeholder="Display name or username"
+                autocomplete="off"
+            >
+            <button class="search-submit" type="submit" aria-label="Search users">
+                <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
+                    <circle cx="10.8" cy="10.8" r="6.8"></circle>
+                    <path d="m16 16 5 5"></path>
+                </svg>
+            </button>
+        </form>
+
+        <% if (users.length > 0) { %>
+            <ul class="following-list search-user-list">
+                <% users.forEach((account) => { %>
+                    <li>
+                        <a class="following-account" href="/profile/<%= encodeURIComponent(account.username) %>">
+                            <span class="following-avatar" aria-hidden="true">
+                                <%= String(account.displayName || account.username).charAt(0).toUpperCase() %>
+                            </span>
+                            <span class="following-account-details">
+                                <span class="following-name"><%= account.displayName || `@${account.username}` %></span>
+                                <% if (account.displayName) { %>
+                                    <span class="following-label">@<%= account.username %></span>
+                                <% } %>
+                            </span>
+                            <span class="following-arrow" aria-hidden="true">&rarr;</span>
+                        </a>
+                    </li>
+                <% }); %>
+            </ul>
+        <% } else { %>
+            <p class="search-empty" role="status">
+                <%= searchTerm ? "No users found. Try another name or username." : "No other users to show yet." %>
+            </p>
+        <% } %>
+    </section>
+</main>

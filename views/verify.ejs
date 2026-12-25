@@ -1,0 +1,111 @@
+<style>
+    .verification-page {
+        box-sizing: border-box;
+        width: min(100%, 960px);
+        margin: 0 auto;
+        padding: 16px;
+    }
+
+    .verification-steps {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+
+    .verification-images {
+        display: flex;
+        justify-content: center;
+        gap: 24px;
+    }
+
+    .verification-image-panel {
+        display: flex;
+        flex: 1 1 0;
+        min-width: 0;
+        flex-direction: column;
+        align-items: center;
+    }
+
+    .verification-image-panel p {
+        margin-bottom: 8px;
+    }
+
+    .verification-image {
+        display: block;
+        width: 100%;
+        height: auto;
+        max-height: 70vh;
+        object-fit: contain;
+    }
+
+    .verification-image-single {
+        width: min(100%, 720px);
+        margin: 0 auto;
+    }
+
+    .verification-profile-button {
+        min-height: 44px;
+        padding: 10px 22px;
+        border: 0;
+        border-radius: 12px;
+        background: #ff1177;
+        color: #fff;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .verification-profile-button:hover {
+        background: #db0d67;
+    }
+
+    .verification-profile-button:focus-visible {
+        outline: 3px solid #ff1177;
+        outline-offset: 3px;
+    }
+
+    @media (max-width: 600px) {
+        .verification-images {
+            flex-direction: column;
+        }
+
+        .verification-image {
+            max-height: 60vh;
+        }
+    }
+</style>
+
+<main class="verification-page">
+    <div class="verification-steps">
+        <p>1. Upload your image</p>
+        <p><b>2. AI Verification</b></p>
+    </div>
+
+    <% if (!base64ImageBefore) { %>
+        <div class="verification-image-single">
+            <img class="verification-image" src="data:<%= mimeType %>;base64,<%= base64Image %>" alt="Uploaded image">
+        </div>
+    <% } else { %>
+        <div class="verification-images">
+            <div class="verification-image-panel">
+                <p><b>Before</b></p>
+                <img class="verification-image" src="data:<%= mimeTypeBefore %>;base64,<%= base64ImageBefore %>" alt="Before image">
+            </div>
+            <div class="verification-image-panel">
+                <p><b>After</b></p>
+                <img class="verification-image" src="data:<%= mimeType %>;base64,<%= base64Image %>" alt="After image">
+            </div>
+        </div>
+    <% } %>
+
+    <p>Verification: <% if (respParsed.verified) { %>Passed<% } else { %>Failed<% } %></p>
+    <p>Remarks: <%= respParsed.remarks %></p>
+    <% if (respParsed.verified) { %>
+        <p>Your score: <%= respParsed.score %>/100</p>
+    <% } %>
+
+    <form action="/post/posting" method="POST">
+        <button class="verification-profile-button" type="submit" name="postButton" value="goback">Profile</button>
+    </form>
+</main>

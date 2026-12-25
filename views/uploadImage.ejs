@@ -1,0 +1,24 @@
+<div style="display: flex; justify-content: center; flex-direction: row; gap: 50%">
+    <p><b>1. Upload your image</b></p>
+    <p>2. AI Verification</p>
+</div>
+
+<form class="upload-form" action="/post/verify" method="POST" enctype="multipart/form-data">
+    <div class="upload-image-fields">
+        <div class="upload-image-field">
+            <label for="imgBefore">Before image (optional)</label>
+            <input type="file" name="imgBefore" id="imgBefore" accept="image/*">
+        </div>
+
+        <div class="upload-image-field">
+            <label for="img">After image</label>
+            <input type="file" name="img" id="img" accept="image/*" required>
+        </div>
+    </div>
+
+    <textarea class="upload-description" rows="8" placeholder="Description" id="desc" name="desc" required></textarea>
+
+    <div class="upload-submit">
+        <button type="submit" id="submit" name="submit">Verify and Post</button>
+    </div>
+</form>

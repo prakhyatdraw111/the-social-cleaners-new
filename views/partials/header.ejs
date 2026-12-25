@@ -1,0 +1,22 @@
+<header class="site-header">
+    <div class="site-brand-group">
+        <a class="site-brand" href="/">The Social Cleaners</a>
+        <a class="site-nav-link" href="/about" style="margin: 0px 10px 0px 10px;">About</a>
+    </div>
+    <nav class="site-nav" aria-label="Main navigation">
+        <a class="site-nav-link site-nav-search" href="/search" aria-label="Search users">
+            <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
+                <circle cx="10.8" cy="10.8" r="6.8"></circle>
+                <path d="m16 16 5 5"></path>
+            </svg>
+        </a>
+        <% if (!user) { %>
+            <a class="site-nav-link" href="/login">Login</a>
+            <a class="site-nav-link site-nav-action" href="/signup">Sign up</a>
+        <% } else { %>
+            <a class="site-nav-link" href="/profile/settings/edit">Settings</a>
+            <a class="site-nav-link" href="/profile">@<%= user.name %></a>
+            <a class="site-nav-link site-nav-action" href="/post/upload">Create a post</a>
+        <% } %>
+    </nav>
+</header>

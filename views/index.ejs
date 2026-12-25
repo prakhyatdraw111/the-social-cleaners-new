@@ -1,0 +1,262 @@
+<script src="https://unpkg.com/megajs@1/dist/main.browser-umd.js"></script>
+
+<div class="posts-container" id="feed-posts">
+    <%- include("partials/feedPosts.ejs", {posts, user, followingUsernames}) %>
+</div>
+<div class="feed-pagination">
+    <button
+        class="feed-load-more"
+        id="feed-load-more"
+        type="button"
+        data-cursor-time="<%= nextCursor ? nextCursor.createdAt : '' %>"
+        data-cursor-id="<%= nextCursor ? nextCursor.id : '' %>"
+        <%= hasMore ? "" : "hidden" %>
+    >Load more</button>
+    <p class="feed-load-error" id="feed-load-error" role="alert" hidden></p>
+</div>
+
+<script src="/js/follow.js" defer></script>
+
+<script>
+    async function loadMegaImage(url) {
+        const file = window.mega.File.fromURL(url);
+        await file.loadAttributes();
+        const data = await file.downloadBuffer();
+        return URL.createObjectURL(new Blob([data], {type: "image/jpeg"}));
+    }
+
+    function loadPostImage(image) {
+        loadMegaImage(image.dataset.imageUrl)
+            .then((url) => {
+                image.src = url;
+            })
+            .catch((error) => {
+                console.error("Could not load feed image.", error);
+            });
+    }
+
+    function initializePost(post) {
+        const detailDialog = post.querySelector(".post-detail-dialog");
+        const detailBeforeImage = detailDialog.querySelector(".detail-before-image");
+        const detailAfterImage = detailDialog.querySelector(".detail-after-image");
+        const descriptionToggle = detailDialog.querySelector(".description-toggle");
+        const feedDescriptionToggle = post.querySelector(".feed-description-toggle");
+        const feedDescriptionToggleDialog = post.querySelector(".feed-description-toggle2");
+        let activeImageUrls = [];
+        let detailLoadId = 0;
+
+        if (feedDescriptionToggle) {
+            feedDescriptionToggle.addEventListener("click", () => {
+                const expanded = feedDescriptionToggle.getAttribute("aria-expanded") === "true";
+                post.querySelector(".feed-description").hidden = !expanded;
+                post.querySelector(".feed-description-full").hidden = expanded;
+                feedDescriptionToggle.setAttribute("aria-expanded", String(!expanded));
+                feedDescriptionToggle.textContent = expanded ? "...more" : "...less";
+            });
+        }
+
+        if (feedDescriptionToggleDialog) {
+            feedDescriptionToggleDialog.addEventListener("click", () => {
+                const expanded = feedDescriptionToggleDialog.getAttribute("aria-expanded") === "true";
+                post.querySelector(".detail-description").hidden = !expanded;
+                post.querySelector(".detail-description-full").hidden = expanded;
+                feedDescriptionToggleDialog.setAttribute("aria-expanded", String(!expanded));
+                feedDescriptionToggleDialog.textContent = expanded ? "...more" : "...less";
+            });
+        }
+
+        post.querySelector(".feed-post-open").addEventListener("click", async () => {
+            const loadId = ++detailLoadId;
+            const errorMessage = detailDialog.querySelector(".vote-error");
+            const loadedUrls = [];
+            errorMessage.hidden = true;
+            detailAfterImage.removeAttribute("src");
+            if (detailBeforeImage) {
+                detailBeforeImage.removeAttribute("src");
+            }
+            if (descriptionToggle) {
+                detailDialog.querySelector(".detail-description").hidden = false;
+                detailDialog.querySelector(".detail-description-full").hidden = true;
+                descriptionToggle.setAttribute("aria-expanded", "false");
+                descriptionToggle.textContent = "...more";
+            }
+            activeImageUrls.forEach((url) => URL.revokeObjectURL(url));
+            activeImageUrls = [];
+            detailDialog.showModal();
+
+            try {
+                const afterUrl = await loadMegaImage(detailAfterImage.dataset.imageUrl);
+                loadedUrls.push(afterUrl);
+
+                let beforeUrl = null;
+                if (detailBeforeImage) {
+                    beforeUrl = await loadMegaImage(detailBeforeImage.dataset.imageUrl);
+                    loadedUrls.push(beforeUrl);
+                }
+
+                if (loadId !== detailLoadId) {
+                    loadedUrls.forEach((url) => URL.revokeObjectURL(url));
+                    return;
+                }
+
+                detailAfterImage.src = afterUrl;
+                if (detailBeforeImage) {
+                    detailBeforeImage.src = beforeUrl;
+                }
+                activeImageUrls = loadedUrls;
+            } catch (error) {
+                loadedUrls.forEach((url) => URL.revokeObjectURL(url));
+                if (loadId !== detailLoadId) {
+                    return;
+                }
+                errorMessage.textContent = "Could not load the post images. Please try again.";
+                errorMessage.hidden = false;
+                console.error("Could not load post images.", error);
+            }
+        });
+
+        post.querySelector(".post-detail-close").addEventListener("click", () => {
+            detailDialog.close();
+        });
+
+        detailDialog.addEventListener("click", (event) => {
+            if (event.target === detailDialog) {
+                detailDialog.close();
+            }
+        });
+
+        detailDialog.addEventListener("close", () => {
+            detailLoadId += 1;
+            activeImageUrls.forEach((url) => URL.revokeObjectURL(url));
+            activeImageUrls = [];
+            if (detailBeforeImage) {
+                detailBeforeImage.removeAttribute("src");
+            }
+            detailAfterImage.removeAttribute("src");
+        });
+
+        if (descriptionToggle) {
+            descriptionToggle.addEventListener("click", () => {
+                const expanded = descriptionToggle.getAttribute("aria-expanded") === "true";
+                detailDialog.querySelector(".detail-description").hidden = !expanded;
+                detailDialog.querySelector(".detail-description-full").hidden = expanded;
+                descriptionToggle.setAttribute("aria-expanded", String(!expanded));
+                descriptionToggle.textContent = expanded ? "...more" : "...less";
+            });
+        }
+
+        post.querySelectorAll(".vote-button").forEach((button) => {
+            button.addEventListener("click", async (event) => {
+                event.preventDefault();
+                if (button.disabled) {
+                    return;
+                }
+
+                const scrollPosition = window.scrollY;
+                const voteButtons = post.querySelectorAll(".vote-button");
+                const errorMessage = button.closest("dialog")
+                    ? detailDialog.querySelector(".vote-error:not(.feed-vote-error)")
+                    : post.querySelector(".feed-vote-error");
+                voteButtons.forEach((voteButton) => {
+                    voteButton.disabled = true;
+                });
+                post.querySelectorAll(".vote-error").forEach((message) => {
+                    message.hidden = true;
+                });
+
+                try {
+                    const response = await fetch(`/posts/${encodeURIComponent(button.dataset.postId)}/vote`, {
+                        method: "POST",
+                        headers: {"Content-Type": "application/json"},
+                        body: JSON.stringify({vote: button.dataset.vote})
+                    });
+                    const result = await response.json().catch(() => ({}));
+
+                    if (!response.ok) {
+                        throw new Error(result.error || "Could not record your vote. Please try again.");
+                    }
+
+                    post.querySelectorAll('[data-count="like"]').forEach((count) => {
+                        count.textContent = result.likes;
+                    });
+                    post.querySelectorAll('[data-count="dislike"]').forEach((count) => {
+                        count.textContent = result.dislikes;
+                    });
+                    post.querySelectorAll('[data-vote="like"]').forEach((likeButton) => {
+                        likeButton.setAttribute("aria-pressed", String(result.liked));
+                    });
+                    post.querySelectorAll('[data-vote="dislike"]').forEach((dislikeButton) => {
+                        dislikeButton.setAttribute("aria-pressed", String(result.disliked));
+                    });
+                } catch (error) {
+                    errorMessage.textContent = error.message || "Could not record your vote. Please try again.";
+                    errorMessage.hidden = false;
+                } finally {
+                    voteButtons.forEach((voteButton) => {
+                        voteButton.disabled = false;
+                    });
+                    if (scrollPosition > 0 && window.scrollY === 0) {
+                        window.scrollTo(0, scrollPosition);
+                    }
+                }
+            });
+        });
+    }
+
+    const feedPosts = document.querySelector("#feed-posts");
+    const loadMoreButton = document.querySelector("#feed-load-more");
+    const loadError = document.querySelector("#feed-load-error");
+
+    feedPosts.querySelectorAll(".post-container").forEach((post) => {
+        initializePost(post);
+        loadPostImage(post.querySelector(".post-image"));
+    });
+
+    loadMoreButton.addEventListener("click", async () => {
+        const cursorTime = loadMoreButton.dataset.cursorTime;
+        const cursorId = loadMoreButton.dataset.cursorId;
+        const params = new URLSearchParams({cursorTime, cursorId});
+        loadMoreButton.disabled = true;
+        loadError.hidden = true;
+
+        try {
+            const response = await fetch(`/posts/feed?${params}`);
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(result.error || "Could not load more posts. Please try again.");
+            }
+            if (typeof result.html !== "string" || typeof result.hasMore !== "boolean"
+                || (result.hasMore && (!result.nextCursor
+                    || typeof result.nextCursor.id !== "string"
+                    || !Number.isFinite(result.nextCursor.createdAt))))
+            {
+                throw new Error("The feed returned an invalid page.");
+            }
+
+            const emptyState = feedPosts.querySelector(".feed-empty-state");
+            if (emptyState) {
+                emptyState.remove();
+            }
+            const previousPostCount = feedPosts.querySelectorAll(".post-container").length;
+            feedPosts.insertAdjacentHTML("beforeend", result.html);
+            const newPosts = Array.from(feedPosts.querySelectorAll(".post-container"))
+                .slice(previousPostCount);
+            newPosts.forEach((post) => {
+                initializePost(post);
+                loadPostImage(post.querySelector(".post-image"));
+            });
+
+            loadMoreButton.hidden = !result.hasMore;
+            if (result.hasMore) {
+                loadMoreButton.dataset.cursorTime = result.nextCursor.createdAt;
+                loadMoreButton.dataset.cursorId = result.nextCursor.id;
+            }
+        } catch (error) {
+            loadError.textContent = error.message || "Could not load more posts. Please try again.";
+            loadError.hidden = false;
+            console.error("Could not load more feed posts.", error);
+        } finally {
+            loadMoreButton.disabled = false;
+        }
+    });
+</script>

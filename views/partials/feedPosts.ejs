@@ -1,0 +1,99 @@
+<% if (posts && posts.length > 0) { %>
+    <% posts.forEach((post) => { %>
+        <%
+            const postData = post.data();
+            const description = String(postData.description || "");
+            const descriptionIsLong = description.length > 180;
+            const liked = Array.isArray(postData.likedBy) && postData.likedBy.includes(user?.name);
+            const disliked = Array.isArray(postData.dislikedBy) && postData.dislikedBy.includes(user?.name);
+            const canVote = Boolean(user && user?.name);
+            const isFollowing = followingUsernames.includes(postData.authorId);
+        %>
+        <article class="post-container">
+            <button class="feed-post-open" type="button" aria-label="View post by <%= postData.authorId %>">
+                <img
+                    class="post-image"
+                    data-image-url="<%= postData.afterUrl %>"
+                    alt="After image from <%= postData.authorId %>"
+                    width="100%"
+                    style="max-width: 600px; height: auto;"
+                />
+            </button>
+            <div class="img-metadata">
+                <p class="feed-author"><a class="feed-user-link" href="/profile/<%= encodeURIComponent(postData.authorId) %>">@<%= postData.authorId %></a></p>
+                <div class="follow-control">
+                    <button class="follow-button" type="button" data-username="<%= postData.authorId %>" aria-pressed="<%= isFollowing %>"
+                        title="<%= user ? 'Follow this user' : 'Login to follow' %>"
+                        <%= user ? "" : "disabled" %>>
+                        <%= isFollowing ? "Following" : "Follow" %>
+                    </button>
+                    <p class="follow-error" role="alert" hidden></p>
+                </div>
+                <p class="feed-score"><span>Score</span><strong><%= postData.score %></strong></p>
+            </div>
+            <% if (description) { %>
+                <div class="feed-post-description">
+                    <p class="feed-description"><%= description.length > 50 ? `${description.slice(0, 50)}...` : description %></p>
+                    <% if (description.length > 180) { %>
+                        <p class="feed-description-full" hidden><%= description %></p>
+                        <button class="feed-description-toggle" type="button" aria-expanded="false">...more</button>
+                    <% } %>
+                </div>
+            <% } %>
+            <div class="feed-vote-controls" aria-label="Vote on this post">
+                <button class="vote-button" type="button" data-post-id="<%= post.id %>" data-vote="like" aria-pressed="<%= liked %>" title="<%= user ? 'Like this post' : 'Login to like' %>" <%= user ? "" : "disabled" %>>
+                    Like <span data-count="like"><%= Number(postData.likes) || 0 %></span>
+                </button>
+                <button class="vote-button" type="button" data-post-id="<%= post.id %>" data-vote="dislike" aria-pressed="<%= disliked %>" title="<%= user ? 'Dislike this post' : 'Login to dislike' %>" <%= user ? "" : "disabled" %>>
+                    Dislike <span data-count="dislike"><%= Number(postData.dislikes) || 0 %></span>
+                </button>
+            </div>
+            <p class="feed-vote-error vote-error" role="alert" hidden></p>
+            <dialog class="post-detail-dialog" aria-label="Post by <%= postData.authorId %>">
+                <div class="post-detail-content">
+                    <div class="post-detail-header">
+                        <h2>Post by <a href="/profile/<%= postData.authorId %>">@<%= postData.authorId %></a></h2>
+                        <button class="post-detail-close" type="button" aria-label="Close">&times;</button>
+                    </div>
+                    <div class="before-after-images">
+                        <div class="comparison-image">
+                            <h3>Before</h3>
+                            <% if (postData.beforeUrl) { %>
+                                <img class="detail-before-image" data-image-url="<%= postData.beforeUrl %>" alt="Before image from <%= postData.authorId %>" />
+                            <% } else { %>
+                                <p>Before image unavailable.</p>
+                            <% } %>
+                        </div>
+                        <div class="comparison-image">
+                            <h3>After</h3>
+                            <img class="detail-after-image" data-image-url="<%= postData.afterUrl %>" alt="After image from <%= postData.authorId %>" />
+                        </div>
+                    </div>
+                    <p class="post-dialog-score">Score: <%= postData.score %></p>
+                    <div class="post-description">
+                        <p class="detail-description"><%= descriptionIsLong ? `${description.slice(0, 180)}...` : description %></p>
+                        <% if (descriptionIsLong) { %>
+                            <p class="detail-description-full" hidden><%= description %></p>
+                            <button class="feed-description-toggle2" type="button" aria-expanded="false">...more</button>
+                        <% } %>
+                    </div>
+                    <div class="vote-controls">
+                        <button class="vote-button" type="button" data-post-id="<%= post.id %>" data-vote="like" aria-pressed="<%= liked %>" <%= user ? "" : "disabled" %>>
+                            Like <span data-count="like"><%= Number(postData.likes) || 0 %></span>
+                        </button>
+                        <button class="vote-button" type="button" data-post-id="<%= post.id %>" data-vote="dislike" aria-pressed="<%= disliked %>" <%= user ? "" : "disabled" %>>
+                            Dislike <span data-count="dislike"><%= Number(postData.dislikes) || 0 %></span>
+                        </button>
+                    </div>
+                    <% if (!canVote) { %>
+                        <p class="login-to-vote"><a href="/login">Log in</a> to vote.</p>
+                    <% } %>
+                    <p class="vote-error" role="alert" hidden></p>
+                    <p class="post-dialog-date">Posted <%= new Date(Number(postData.createdAt)).toLocaleDateString() %></p>
+                </div>
+            </dialog>
+        </article>
+    <% }); %>
+<% } else { %>
+    <p class="feed-empty-state">No posts available.</p>
+<% } %>

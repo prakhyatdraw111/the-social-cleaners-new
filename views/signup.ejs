@@ -1,0 +1,55 @@
+<main class="auth-card">
+  <h1>Create an account</h1>
+  <p>Sign up to get started.</p>
+
+  <form class="auth-form" action="/signup" method="post">
+    <div class="auth-field">
+      <input
+        type="text"
+        id="name"
+        name="name"
+        autocomplete="name"
+        placeholder="Username"
+        required>
+    </div>
+
+    <div class="auth-field">
+      <input
+        type="text"
+        id="displayName"
+        name="displayName"
+        autocomplete="displayName"
+        placeholder="Display name"
+        required
+      >
+    </div>
+
+    <div class="auth-field">
+      <input
+        type="password"
+        id="password"
+        name="password"
+        autocomplete="new-password"
+        placeholder="Password"
+        required
+      >
+    </div>
+
+    <div class="auth-field">
+      <input
+        type="password"
+        id="confirmPassword"
+        name="confirmPassword"
+        autocomplete="new-password"
+        placeholder="Confirm password"
+        required
+      >
+    </div>
+
+    <button type="submit">Create account</button>
+  </form>
+
+  <p style="color:red"><%= message %></p>
+
+  <p>Already have an account? <a href="/login">Log in</a></p>
+</main>

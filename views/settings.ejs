@@ -1,0 +1,94 @@
+<main class="settings-card">
+    <h1>Settings</h1>
+
+    <form class="settings-section" action="/profile/settings/edit" method="POST">
+        <h2>Display name</h2>
+        <% if (settingsInstruction === "changeDispName" && settingsMessage) { %>
+            <p class="settings-message" role="status"><%= settingsMessage %></p>
+        <% } %>
+        <input type="hidden" name="scrollY" value="<%= scrollY %>">
+        <label class="settings-field" for="nameChange">
+            <input
+                id="nameChange"
+                name="nameChange"
+                type="text"
+                value="<%= user.displayName %>"
+                placeholder="Display name"
+                required
+            >
+        </label>
+        <button class="settings-button" type="submit" name="instruction" value="changeDispName">Update</button>
+    </form>
+
+    <form class="settings-section" action="/profile/settings/edit" method="POST">
+        <h2>Description</h2>
+        <% if (settingsInstruction === "changeDesc" && settingsMessage) { %>
+            <p class="settings-message" role="status"><%= settingsMessage %></p>
+        <% } %>
+        <input type="hidden" name="scrollY" value="<%= scrollY %>">
+        <label class="settings-field" for="desc">
+            <textarea
+                id="desc"
+                name="desc"
+                rows="6"
+                placeholder="Description"
+                required
+            ><%= user.description %></textarea>
+        </label>
+        <button class="settings-button" type="submit" name="instruction" value="changeDesc">Update</button>
+    </form>
+
+    <form class="settings-section" action="/profile/settings/edit" method="POST">
+        <h2>Change password</h2>
+        <% if (settingsInstruction === "changePassword" && settingsMessage) { %>
+            <p class="settings-message <%= settingsMessage === 'Incorrect password' || settingsMessage === 'New passwords do not match' ? 'settings-message-error' : '' %>" role="status"><%= settingsMessage %></p>
+        <% } %>
+        <input type="hidden" name="scrollY" value="<%= scrollY %>">
+        <label class="settings-field" for="originalPassword">
+            <input
+                type="password"
+                id="originalPassword"
+                name="originalPassword"
+
+                placeholder="Original password"
+                required
+            >
+        </label>
+        <label class="settings-field" for="newPassword">
+            <input
+                type="password"
+                id="newPassword"
+                name="newPassword"
+                placeholder="New password"
+                required
+            >
+        </label>
+        <label class="settings-field" for="confirmPassword">
+            <input
+                type="password"
+                id="confirmPassword"
+                name="confirmPassword"
+                placeholder="Confirm password"
+                required
+            >
+        </label>
+        <button class="settings-button" type="submit" name="instruction" value="changePassword">Update</button>
+    </form>
+
+    <form class="settings-section settings-logout" action="/profile/settings/edit" method="POST">
+        <button class="settings-button settings-button-secondary" type="submit" name="instruction" value="logout">Log out</button>
+    </form>
+</main>
+
+<script>
+    document.querySelectorAll(".settings-section input[name='scrollY']").forEach((input) => {
+        input.form.addEventListener("submit", () => {
+            input.value = String(window.scrollY);
+        });
+    });
+
+    const scrollPosition = Number("<%= Number(scrollY) || 0 %>");
+    if (scrollPosition > 0) {
+        window.scrollTo(0, scrollPosition);
+    }
+</script>

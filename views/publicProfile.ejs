@@ -1,0 +1,284 @@
+<script src="https://unpkg.com/megajs@1/dist/main.browser-umd.js"></script>
+
+<%
+    const canVote = Boolean(user && user.name);
+    const profileDescription = String(profile.description || "");
+    const profileDescriptionIsLong = profileDescription.length > 180;
+%>
+
+<div class="profile-overview">
+    <div class="profile-summary">
+        <div class="profile-identity">
+            <b class="profile-identity-item"><%= profile.displayName %></b>
+            <p class="profile-identity-item">@<%= profile.username %></p>
+            <% if (user && user.name && user.name !== profile.username) { %>
+                <div class="follow-control">
+                    <button class="follow-button" type="button" data-username="<%= profile.username %>" aria-pressed="<%= isFollowing %>">
+                        <%= isFollowing ? "Following" : "Follow" %>
+                    </button>
+                    <p class="follow-error" role="alert" hidden></p>
+                </div>
+            <% } %>
+        </div>
+        <%- include("partials/profilePicture.ejs", {profileName: profile.username}) %>
+    </div>
+
+    <div class="profile-stats">
+        <div class="profile-stat-card"><span>Followers</span><strong><%= followerCount %></strong></div>
+        <div class="profile-stat-card"><span>Average score</span><strong><%= Math.round(profile.averageScore) %></strong></div>
+        <div class="profile-stat-card"><span>Highest score</span><strong><%= profile.highestScore %></strong></div>
+    </div>
+
+    <div class="public-profile-description profile-description">
+        <p><%= profileDescriptionIsLong ? `${profileDescription.slice(0, 180)}...` : profileDescription %></p>
+        <% if (profileDescriptionIsLong) { %>
+            <p class="public-profile-description-full" hidden><%= profileDescription %></p>
+            <button class="public-profile-description-toggle" type="button" aria-expanded="false">...more</button>
+        <% } %>
+    </div>
+</div>
+
+<hr>
+
+<div class="profile-posts">
+    <% if (posts.length > 0) { %>
+        <% posts.forEach((post) => {
+            const postData = post.data();
+            const liked = Array.isArray(postData.likedBy) && postData.likedBy.includes(user && user.name);
+            const disliked = Array.isArray(postData.dislikedBy) && postData.dislikedBy.includes(user && user.name);
+        %>
+            <button
+                class="profile-post"
+                type="button"
+                data-post-id="<%= post.id %>"
+                data-before-url="<%= postData.beforeUrl || '' %>"
+                data-after-url="<%= postData.afterUrl %>"
+                data-description="<%= postData.description || '' %>"
+                data-created-at="<%= Number(postData.createdAt) || '' %>"
+                data-likes="<%= Number(postData.likes) || 0 %>"
+                data-dislikes="<%= Number(postData.dislikes) || 0 %>"
+                data-score="<%= postData.score ?? '' %>"
+                data-liked="<%= liked %>"
+                data-disliked="<%= disliked %>"
+                aria-label="View before and after images for post by <%= profile.username %>"
+            >
+                <img
+                    class="profile-post-image"
+                    data-image-url="<%= postData.afterUrl %>"
+                    alt="After image from <%= profile.username %>"
+                />
+            </button>
+        <% }); %>
+    <% } else { %>
+        <p>No images available.</p>
+    <% } %>
+</div>
+
+<dialog class="post-detail-dialog" aria-labelledby="post-detail-title">
+    <div class="post-detail-content">
+        <div class="post-detail-header">
+            <h2 id="post-detail-title">Before and after</h2>
+            <button class="post-detail-close" type="button" aria-label="Close">&times;</button>
+        </div>
+        <div class="before-after-images">
+            <div class="comparison-image">
+                <h3>Before</h3>
+                <img class="detail-before-image" alt="Before" hidden />
+                <p class="before-image-unavailable" hidden>Before image unavailable.</p>
+            </div>
+            <div class="comparison-image">
+                <h3>After</h3>
+                <img class="detail-after-image" alt="After" />
+            </div>
+        </div>
+        <p class="post-dialog-score"></p>
+        <p class="detail-description"></p>
+        <p class="detail-description-full" hidden></p>
+        <button class="description-toggle detail-description-toggle" type="button" aria-expanded="false" hidden>...more</button>
+        <div class="vote-controls">
+            <button class="vote-button" type="button" data-vote="like" <%= canVote ? "" : "disabled" %>>
+                Like <span data-count="like">0</span>
+            </button>
+            <button class="vote-button" type="button" data-vote="dislike" <%= canVote ? "" : "disabled" %>>
+                Dislike <span data-count="dislike">0</span>
+            </button>
+        </div>
+        <% if (!canVote) { %>
+            <p class="login-to-vote"><a href="/login">Log in</a> to vote.</p>
+        <% } %>
+        <p class="vote-error" role="alert" hidden></p>
+        <p class="post-dialog-date"></p>
+    </div>
+</dialog>
+
+<script src="/js/follow.js" defer></script>
+
+<script>
+    const detailDialog = document.querySelector(".post-detail-dialog");
+    const detailBeforeImage = detailDialog.querySelector(".detail-before-image");
+    const detailAfterImage = detailDialog.querySelector(".detail-after-image");
+    const beforeUnavailable = detailDialog.querySelector(".before-image-unavailable");
+    const detailDescription = detailDialog.querySelector(".detail-description");
+    const detailDescriptionFull = detailDialog.querySelector(".detail-description-full");
+    const detailDescriptionToggle = detailDialog.querySelector(".detail-description-toggle");
+    let activePostId = null;
+    let activeImageUrls = [];
+    let detailLoadId = 0;
+
+    async function loadMegaImage(url) {
+        const file = window.mega.File.fromURL(url);
+        await file.loadAttributes();
+        const data = await file.downloadBuffer();
+        return URL.createObjectURL(new Blob([data], {type: "image/jpeg"}));
+    }
+
+    document.querySelectorAll(".profile-post-image").forEach((image) => {
+        loadMegaImage(image.dataset.imageUrl)
+            .then((url) => {
+                image.src = url;
+            })
+            .catch((error) => {
+                console.error("Could not load profile image.", error);
+            });
+    });
+
+    document.querySelectorAll(".profile-post").forEach((post) => {
+        post.addEventListener("click", async () => {
+            activePostId = post.dataset.postId;
+            const loadId = ++detailLoadId;
+            const description = post.dataset.description || "";
+            const descriptionIsLong = description.length > 180;
+            detailDescription.textContent = descriptionIsLong ? `${description.slice(0, 180)}...` : description;
+            detailDescriptionFull.textContent = description;
+            detailDescription.hidden = false;
+            detailDescriptionFull.hidden = true;
+            detailDescriptionToggle.hidden = !descriptionIsLong;
+            detailDescriptionToggle.setAttribute("aria-expanded", "false");
+            detailDescriptionToggle.textContent = "...more";
+            detailDialog.querySelector(".post-dialog-score").textContent = `Score: ${post.dataset.score}`;
+            const createdAt = Number(post.dataset.createdAt);
+            detailDialog.querySelector(".post-dialog-date").textContent = Number.isFinite(createdAt)
+                ? `Posted ${new Date(createdAt).toLocaleDateString()}`
+                : "";
+            detailDialog.querySelector('[data-count="like"]').textContent = post.dataset.likes;
+            detailDialog.querySelector('[data-count="dislike"]').textContent = post.dataset.dislikes;
+            detailDialog.querySelector('[data-vote="like"]').setAttribute("aria-pressed", post.dataset.liked);
+            detailDialog.querySelector('[data-vote="dislike"]').setAttribute("aria-pressed", post.dataset.disliked);
+            detailDialog.querySelector(".vote-error").hidden = true;
+            detailBeforeImage.hidden = true;
+            beforeUnavailable.hidden = Boolean(post.dataset.beforeUrl);
+            detailAfterImage.removeAttribute("src");
+            activeImageUrls.forEach((url) => URL.revokeObjectURL(url));
+            activeImageUrls = [];
+            detailDialog.showModal();
+
+            try {
+                const imageTasks = [loadMegaImage(post.dataset.afterUrl)];
+                if (post.dataset.beforeUrl) {
+                    imageTasks.push(loadMegaImage(post.dataset.beforeUrl));
+                }
+
+                const imageUrls = await Promise.all(imageTasks);
+                if (loadId !== detailLoadId) {
+                    imageUrls.forEach((url) => URL.revokeObjectURL(url));
+                    return;
+                }
+
+                detailAfterImage.src = imageUrls[0];
+                activeImageUrls = imageUrls;
+                if (imageUrls.length > 1) {
+                    detailBeforeImage.src = imageUrls[1];
+                    detailBeforeImage.hidden = false;
+                    beforeUnavailable.hidden = true;
+                }
+            } catch (error) {
+                if (loadId !== detailLoadId) {
+                    return;
+                }
+                const errorMessage = detailDialog.querySelector(".vote-error");
+                errorMessage.textContent = "Could not load the comparison images. Please try again.";
+                errorMessage.hidden = false;
+                console.error("Could not load comparison images.", error);
+            }
+        });
+    });
+
+    detailDescriptionToggle.addEventListener("click", () => {
+        const expanded = detailDescriptionToggle.getAttribute("aria-expanded") === "true";
+        detailDescription.hidden = !expanded;
+        detailDescriptionFull.hidden = expanded;
+        detailDescriptionToggle.setAttribute("aria-expanded", String(!expanded));
+        detailDescriptionToggle.textContent = expanded ? "...more" : "...less";
+    });
+
+    const profileDescriptionToggle = document.querySelector(".public-profile-description-toggle");
+    if (profileDescriptionToggle) {
+        profileDescriptionToggle.addEventListener("click", () => {
+            const expanded = profileDescriptionToggle.getAttribute("aria-expanded") === "true";
+            const description = profileDescriptionToggle.closest(".public-profile-description");
+            description.querySelector("p").hidden = !expanded;
+            description.querySelector(".public-profile-description-full").hidden = expanded;
+            profileDescriptionToggle.setAttribute("aria-expanded", String(!expanded));
+            profileDescriptionToggle.textContent = expanded ? "...more" : "...less";
+        });
+    }
+
+    detailDialog.querySelector(".post-detail-close").addEventListener("click", () => {
+        detailDialog.close();
+    });
+
+    detailDialog.addEventListener("click", (event) => {
+        if (event.target === detailDialog) {
+            detailDialog.close();
+        }
+    });
+
+    detailDialog.addEventListener("close", () => {
+        activePostId = null;
+        detailLoadId += 1;
+        activeImageUrls.forEach((url) => URL.revokeObjectURL(url));
+        activeImageUrls = [];
+        detailBeforeImage.removeAttribute("src");
+        detailAfterImage.removeAttribute("src");
+    });
+
+    detailDialog.querySelectorAll(".vote-button").forEach((button) => {
+        button.addEventListener("click", async () => {
+            if (button.disabled || !activePostId) {
+                return;
+            }
+
+            const voteButtons = detailDialog.querySelectorAll(".vote-button");
+            const errorMessage = detailDialog.querySelector(".vote-error");
+            voteButtons.forEach((voteButton) => {
+                voteButton.disabled = true;
+            });
+            errorMessage.hidden = true;
+
+            try {
+                const response = await fetch(`/posts/${encodeURIComponent(activePostId)}/vote`, {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({vote: button.dataset.vote})
+                });
+                const result = await response.json().catch(() => ({}));
+
+                if (!response.ok) {
+                    throw new Error(result.error || "Could not record your vote. Please try again.");
+                }
+
+                detailDialog.querySelector('[data-count="like"]').textContent = result.likes;
+                detailDialog.querySelector('[data-count="dislike"]').textContent = result.dislikes;
+                detailDialog.querySelector('[data-vote="like"]').setAttribute("aria-pressed", String(result.liked));
+                detailDialog.querySelector('[data-vote="dislike"]').setAttribute("aria-pressed", String(result.disliked));
+            } catch (error) {
+                errorMessage.textContent = error.message || "Could not record your vote. Please try again.";
+                errorMessage.hidden = false;
+            } finally {
+                voteButtons.forEach((voteButton) => {
+                    voteButton.disabled = false;
+                });
+            }
+        });
+    });
+</script>

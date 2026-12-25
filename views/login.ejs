@@ -1,0 +1,68 @@
+<main class="auth-card">
+  <h1>Log in</h1>
+
+  <form class="auth-form" action="/login" method="post">
+    <input type="hidden" name="rememberLogin" value="false">
+    <div class="auth-field">
+      <input
+        type="text"
+        id="username"
+        name="name"
+        autocomplete="username"
+        placeholder="Username"
+        required
+      >
+    </div>
+
+    <div class="auth-field">
+      <input
+        type="password"
+        id="password"
+        name="password"
+        autocomplete="current-password"
+        placeholder="Password"
+        required
+      >
+    </div>
+
+    <button type="submit">Log in</button>
+  </form>
+
+  <dialog class="login-choice-dialog" aria-labelledby="login-choice-title">
+    <div class="login-choice-content">
+      <h2 id="login-choice-title">Save login info?</h2>
+      <div class="login-choice-actions">
+        <button type="button" data-remember-login="true">Yes</button>
+        <button type="button" data-remember-login="false">No</button>
+      </div>
+    </div>
+  </dialog>
+
+  <p style="color:red"><%= message %></p>
+
+  <p>Don't have an account? <a href="/signup">Sign up</a></p>
+</main>
+
+<script>
+  const loginForm = document.querySelector(".auth-form");
+  const loginChoiceDialog = document.querySelector(".login-choice-dialog");
+  let loginChoiceSelected = false;
+
+  loginForm.addEventListener("submit", (event) => {
+    if (loginChoiceSelected) {
+      return;
+    }
+
+    event.preventDefault();
+    loginChoiceDialog.showModal();
+  });
+
+  loginChoiceDialog.querySelectorAll("[data-remember-login]").forEach((button) => {
+    button.addEventListener("click", () => {
+      loginForm.elements.rememberLogin.value = button.dataset.rememberLogin;
+      loginChoiceSelected = true;
+      loginChoiceDialog.close();
+      loginForm.requestSubmit();
+    });
+  });
+</script>
