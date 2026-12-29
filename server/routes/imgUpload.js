@@ -18,11 +18,7 @@ const upload = multer({ storage: multer.memoryStorage() });
 
 const groq = new Groq({ apiKey: process.env.IMAGE_DISPLAY_KEY });
 
-//----
-
-const {Storage} = require("megajs");
-
-//----
+const {uploadFileToMega} = require("../config/connectMegaDB");
 
 async function uploadLinksBatch(userDoc, beforeLink, afterLink, score, description, remarks)
 {
@@ -62,28 +58,13 @@ async function uploadImageToStorage(beforeImg, afterImg, userId, score, descript
 
     const userDoc = doc(getFirestore(db), "users", userDataDocs.docs[0].id);
 
-    const storage = await new Storage({
-        email: "prakhyatdr@gmail.com",
-        password: process.env.DB_PASSWORD
-    }).ready;
-
-    const uploadedFile = await storage.upload({
-        name: afterImg.originalname,
-        size: afterImg.size
-    }, afterImg.buffer).complete;
-
-    const link = await uploadedFile.link();
+    const link = await uploadFileToMega(afterImg);
 
     console.log("link: ", link);
 
     if (beforeImg)
     {
-        const uploadedFileBefore = await storage.upload({
-            name: beforeImg.originalname,
-            size: beforeImg.size
-        }, beforeImg.buffer).complete;
-
-        const beforeLink = await uploadedFileBefore.link();
+        const beforeLink = await uploadFileToMega(beforeImg);
 
         console.log("Before link: ", beforeLink);
 
